@@ -22,7 +22,7 @@ use crate::Error;
 
 pub const STORAGE_TOUCHGAL: &str = "touchgal";
 /// Site origin used to build the `/redirect` interstitial URL.
-pub const SITE_BASE: &str = "https://www.touchgal.ink";
+pub const SITE_BASE: &str = "https://www.touchgal.pro";
 pub const STORAGE_S3: &str = "s3";
 pub const STORAGE_USER: &str = "user";
 
@@ -201,7 +201,7 @@ mod tests {
                 assert_eq!(url, "https://pan.touchgal.net/s/5yqBTE");
                 assert_eq!(
                     interstitial_url.as_deref(),
-                    Some("https://www.touchgal.ink/redirect?url=https%3A%2F%2Fpan.touchgal.net%2Fs%2F5yqBTE")
+                    Some("https://www.touchgal.pro/redirect?url=https%3A%2F%2Fpan.touchgal.net%2Fs%2F5yqBTE")
                 );
                 assert_eq!(delay_seconds, 5);
             }
@@ -223,7 +223,7 @@ mod tests {
                 assert_eq!(url, "https://pan.quark.cn/s/4fab5cb304f8");
                 assert_eq!(
                     interstitial_url.as_deref(),
-                    Some("https://www.touchgal.ink/redirect?url=https%3A%2F%2Fpan.quark.cn%2Fs%2F4fab5cb304f8")
+                    Some("https://www.touchgal.pro/redirect?url=https%3A%2F%2Fpan.quark.cn%2Fs%2F4fab5cb304f8")
                 );
             }
             other => panic!("unexpected {other:?}"),

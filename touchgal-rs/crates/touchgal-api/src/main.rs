@@ -34,7 +34,7 @@ struct Args {
     #[arg(
         long,
         env = "TOUCHGAL_SITE_BASE",
-        default_value = "https://www.touchgal.ink"
+        default_value = touchgal_core::client::SITE_BASE
     )]
     site_base: String,
     /// Pan base URL.

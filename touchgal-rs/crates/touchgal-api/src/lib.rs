@@ -423,5 +423,20 @@ pub fn client_from_env() -> Result<TouchgalClient, Error> {
             config.session_token = Some(token);
         }
     }
+    if let Ok(clearance) = std::env::var("TOUCHGAL_CF_CLEARANCE") {
+        if !clearance.is_empty() {
+            config.cf_clearance = Some(clearance);
+        }
+    }
+    if let Ok(proxy) = std::env::var("TOUCHGAL_PROXY") {
+        if !proxy.is_empty() {
+            config.proxy = Some(proxy);
+        }
+    }
+    if let Ok(secs) = std::env::var("TOUCHGAL_TIMEOUT") {
+        if let Ok(secs) = secs.parse::<u64>() {
+            config.timeout = std::time::Duration::from_secs(secs.max(1));
+        }
+    }
     TouchgalClient::new(config)
 }

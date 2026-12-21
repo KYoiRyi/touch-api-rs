@@ -112,7 +112,7 @@ impl Default for ResolveOptions {
             count_downloads: false,
             enable_redirect: true,
             delay_seconds: 5,
-            excluded_domains: vec!["touchgal.ink".into(), "kungal.com".into()],
+            excluded_domains: vec!["touchgal.pro".into(), "touchgal.ink".into(), "kungal.com".into()],
             max_depth: 4,
         }
     }
@@ -214,6 +214,11 @@ async fn build_chain(
                             .as_ref()
                             .map(|source| source.name.clone())
                             .unwrap_or_default();
+                        let fallback_size = info
+                            .source
+                            .as_ref()
+                            .map(|source| source.size)
+                            .unwrap_or(0);
                         share = Some(info);
                         let listing = if is_dir {
                             pan::list_files_recursive(client, key, options.max_depth).await
@@ -222,7 +227,7 @@ async fn build_chain(
                                 id: String::new(),
                                 name: fallback_name,
                                 path: "/".into(),
-                                size: 0,
+                                size: fallback_size,
                                 r#type: "file".into(),
                                 date: String::new(),
                                 create_date: String::new(),

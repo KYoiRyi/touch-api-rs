@@ -38,21 +38,34 @@ cargo run --release -p touchgal-api --bin touchgal-api -- --bind 127.0.0.1:8787
 ### CLI
 
 ```bash
-# search
+# search (JSON by default; add --text / --format text for concise output, --compact for one-line JSON)
 touchgal search 千恋万花 --limit 3
+touchgal search 千恋万花 --text
+touchgal search --tag 纯爱 --company Yuzusoft --sort-field rating --min-rating-count 10
 touchgal suggest 千恋 Yuzusoft
+touchgal browse --platform apk --sort-field rating --limit 10
 
-# patch detail / resources
+# patch detail / resources (accepts numeric patch_id, 8-char uniqueId, or full URL)
 touchgal patch a555829b
 touchgal resources 637 --official-only
+touchgal resources a555829b --storage touchgal --text
 
-# pan + presigned URL
-touchgal pan 5yqBTE
-touchgal download wpwtv
+# pan + presigned URL (accepts bare share key or full pan.touchgal.net URL)
+touchgal pan 5yqBTE --recursive
+touchgal pan https://pan.touchgal.net/s/5yqBTE --urls --text
+touchgal download 5yqBTE --path /file.rar --raw
+touchgal download wpwtv --raw
 
-# the whole chain in one call
+# the whole chain in one call (positional target auto-detects patch_id, uniqueId, URL, or keyword)
+touchgal chain 千恋万花 --official --urls
 touchgal chain --keyword 千恋万花 --official --urls
+
+# proxy / mirror / session options (also via TOUCHGAL_* env vars)
+touchgal --proxy http://127.0.0.1:7897 search 千恋万花
+touchgal login <username> --password-stdin
 ```
+
+Global flags: `--format <json|compact|text>` (`--compact`, `--text`), `--proxy` (`TOUCHGAL_PROXY`), `--site-base` (`TOUCHGAL_SITE_BASE`), `--pan-base` (`TOUCHGAL_PAN_BASE`), `--timeout` (`TOUCHGAL_TIMEOUT`), `--cf-clearance` (`TOUCHGAL_CF_CLEARANCE`), `--session-token` (`TOUCHGAL_SESSION_TOKEN`).
 
 `touchgal chain --keyword 千恋万花 --official` prints, for the official
 resources only:

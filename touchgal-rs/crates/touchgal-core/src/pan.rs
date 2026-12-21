@@ -163,6 +163,24 @@ pub async fn list_files_recursive(
     Ok(out)
 }
 
+/// Extracts a Cloudreve share key from either a full `pan.touchgal.net/s/<key>`
+/// URL or a bare key string.
+pub fn share_key_from_input(input: &str) -> Option<String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        return crate::util::pan_share_key(trimmed);
+    }
+    let key = trimmed.trim_matches('/').split(['?', '#']).next()?.trim();
+    if key.is_empty() || key.contains('/') || key.chars().any(char::is_whitespace) {
+        None
+    } else {
+        Some(key.to_string())
+    }
+}
+
 fn encode_key(key: &str) -> String {
     percent_encode(key, false)
 }
@@ -228,5 +246,19 @@ mod tests {
         assert!(info.is_dir);
         assert!(!info.locked);
         assert_eq!(info.creator.unwrap().nick, "Palentum");
+    }
+
+    #[test]
+    fn extracts_share_key_from_url_or_bare_key() {
+        assert_eq!(share_key_from_input("5yqBTE").as_deref(), Some("5yqBTE"));
+        assert_eq!(
+            share_key_from_input(" https://pan.touchgal.net/s/5yqBTE ").as_deref(),
+            Some("5yqBTE")
+        );
+        assert_eq!(
+            share_key_from_input("https://pan.quark.cn/s/4fab5cb304f8"),
+            None
+        );
+        assert_eq!(share_key_from_input("   "), None);
     }
 }
