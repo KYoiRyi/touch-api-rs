@@ -31,7 +31,7 @@ pub async fn list(client: &TouchgalClient, patch_id: i64) -> crate::Result<Vec<P
     if patch_id <= 0 {
         return Err(Error::InvalidArgument("patchId 必须为正数".into()));
     }
-    let path = format!("/api/patch/resource?patchId={patch_id}");
+    let path = format!("/api/game/resource?gameId={patch_id}");
     client.json(client.get(Origin::Site, &path)).await
 }
 
@@ -43,14 +43,14 @@ pub async fn count_download(
     link_id: i64,
 ) -> crate::Result<()> {
     let body = serde_json::json!({
-        "patchId": patch_id,
+        "gameId": patch_id,
         "resourceId": resource_id,
         "linkId": link_id,
     });
     let _: serde_json::Value = client
         .json(
             client
-                .put(Origin::Site, "/api/patch/resource/download")
+                .put(Origin::Site, "/api/game/resource/download")
                 .json(&body),
         )
         .await?;

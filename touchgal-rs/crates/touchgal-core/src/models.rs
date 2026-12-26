@@ -196,7 +196,7 @@ pub struct PatchResource {
     pub status: i64,
     #[serde(rename = "userId", default)]
     pub user_id: i64,
-    #[serde(rename = "patchId", default)]
+    #[serde(rename = "patchId", alias = "gameId", default)]
     pub patch_id: i64,
     #[serde(default)]
     pub created: String,

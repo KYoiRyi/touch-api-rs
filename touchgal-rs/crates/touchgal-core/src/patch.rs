@@ -14,7 +14,7 @@ pub async fn get(client: &TouchgalClient, unique_id: &str) -> crate::Result<Patc
     if unique_id.chars().count() != 8 {
         return Err(Error::InvalidArgument("uniqueId 必须为 8 个字符".into()));
     }
-    let path = format!("/api/patch?uniqueId={}", unique_id);
+    let path = format!("/api/game?uniqueId={}", unique_id);
     client.json(client.get(Origin::Site, &path)).await
 }
 
