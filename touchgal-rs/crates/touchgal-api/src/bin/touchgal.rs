@@ -19,7 +19,9 @@
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::io::Read;
+use std::path::PathBuf;
 use std::time::Duration;
+use touchgal_api::{aria2, tui};
 use touchgal_core::{
     auth, chain, models, pan, patch, resource, search, ClientConfig, TouchgalClient,
 };
@@ -233,6 +235,81 @@ enum Command {
         /// Read password from stdin.
         #[arg(long)]
         password_stdin: bool,
+    },
+    /// Interactive lightweight TUI (auto-falls back to plain CLI): search -> pick official resource -> platform submenu -> aria2 resumable download.
+    #[command(visible_aliases = ["ui", "dl", "pick"])]
+    Tui {
+        /// Optional initial game keyword to search immediately.
+        query: Option<String>,
+        /// Download destination directory.
+        #[arg(long, env = "TOUCHGAL_DOWNLOAD_DIR", default_value = "downloads")]
+        dir: PathBuf,
+        /// Persistent download state JSON file.
+        #[arg(long, env = "TOUCHGAL_STATE_FILE")]
+        state: Option<PathBuf>,
+        /// Optional aria2 JSON-RPC URL (e.g. `http://127.0.0.1:6800/jsonrpc`).
+        #[arg(long, env = "TOUCHGAL_ARIA2_RPC")]
+        rpc_url: Option<String>,
+        /// Optional aria2 JSON-RPC secret token.
+        #[arg(long, env = "TOUCHGAL_ARIA2_SECRET")]
+        rpc_secret: Option<String>,
+        /// aria2 split count per file.
+        #[arg(long, default_value_t = 4)]
+        split: u32,
+        /// aria2 max connections per server.
+        #[arg(long, default_value_t = 4)]
+        max_conn: u32,
+        /// aria2 disk cache size (e.g. `16M`, `32M`).
+        #[arg(long, default_value = "16M")]
+        disk_cache: String,
+        /// aria2 file allocation mode (`none`, `falloc`, `prealloc`).
+        #[arg(long, default_value = "none")]
+        file_allocation: String,
+        /// Refresh presigned URL if older than this many seconds (URL expires at 3600s).
+        #[arg(long, default_value_t = aria2::DEFAULT_AUTO_REFRESH_SECS)]
+        auto_refresh_secs: u64,
+        /// Force plain numbered CLI menu instead of raw-mode ANSI TUI.
+        #[arg(long)]
+        plain: bool,
+        /// Show all storage types instead of filtering to official `touchgal` resources only.
+        #[arg(long)]
+        all_storage: bool,
+    },
+    /// Resume all incomplete aria2 downloads (automatically refreshes expired presigned URLs).
+    Resume {
+        /// Persistent download state JSON file.
+        #[arg(long, env = "TOUCHGAL_STATE_FILE")]
+        state: Option<PathBuf>,
+        /// Optional aria2 JSON-RPC URL.
+        #[arg(long, env = "TOUCHGAL_ARIA2_RPC")]
+        rpc_url: Option<String>,
+        /// Optional aria2 JSON-RPC secret token.
+        #[arg(long, env = "TOUCHGAL_ARIA2_SECRET")]
+        rpc_secret: Option<String>,
+        /// aria2 split count per file.
+        #[arg(long, default_value_t = 4)]
+        split: u32,
+        /// aria2 max connections per server.
+        #[arg(long, default_value_t = 4)]
+        max_conn: u32,
+        /// aria2 disk cache size.
+        #[arg(long, default_value = "16M")]
+        disk_cache: String,
+        /// aria2 file allocation mode.
+        #[arg(long, default_value = "none")]
+        file_allocation: String,
+        /// Refresh presigned URL if older than this many seconds.
+        #[arg(long, default_value_t = aria2::DEFAULT_AUTO_REFRESH_SECS)]
+        auto_refresh_secs: u64,
+        /// Keep watching and retrying failed/pending tasks (suitable for LaunchDaemon).
+        #[arg(long)]
+        watch: bool,
+    },
+    /// Show tracked aria2 download jobs and on-disk progress.
+    Jobs {
+        /// Persistent download state JSON file.
+        #[arg(long, env = "TOUCHGAL_STATE_FILE")]
+        state: Option<PathBuf>,
     },
 }
 
@@ -770,6 +847,96 @@ async fn main() -> anyhow::Result<()> {
                 );
             } else {
                 print_json(&session, format)?;
+            }
+        }
+        Command::Tui {
+            query,
+            dir,
+            state,
+            rpc_url,
+            rpc_secret,
+            split,
+            max_conn,
+            disk_cache,
+            file_allocation,
+            auto_refresh_secs,
+            plain,
+            all_storage,
+        } => {
+            let mut cfg = aria2::Aria2Config::default();
+            cfg.out_dir = dir;
+            if let Some(s) = state {
+                cfg.state_file = s;
+            }
+            cfg.rpc_url = rpc_url;
+            cfg.rpc_secret = rpc_secret;
+            cfg.split = split;
+            cfg.max_conn = max_conn;
+            cfg.disk_cache = disk_cache;
+            cfg.file_allocation = file_allocation;
+            cfg.auto_refresh_secs = auto_refresh_secs;
+            tui::run_interactive_flow(&client, &cfg, query, plain, !all_storage).await?;
+        }
+        Command::Resume {
+            state,
+            rpc_url,
+            rpc_secret,
+            split,
+            max_conn,
+            disk_cache,
+            file_allocation,
+            auto_refresh_secs,
+            watch,
+        } => {
+            let mut cfg = aria2::Aria2Config::default();
+            if let Some(s) = state {
+                cfg.state_file = s;
+            }
+            cfg.rpc_url = rpc_url;
+            cfg.rpc_secret = rpc_secret;
+            cfg.split = split;
+            cfg.max_conn = max_conn;
+            cfg.disk_cache = disk_cache;
+            cfg.file_allocation = file_allocation;
+            cfg.auto_refresh_secs = auto_refresh_secs;
+            aria2::resume_all(&client, &cfg, watch).await?;
+        }
+        Command::Jobs { state } => {
+            let cfg = aria2::Aria2Config::default();
+            let state_path = state.unwrap_or(cfg.state_file);
+            let loaded = aria2::DownloadState::load(&state_path)?;
+            if format == OutputFormat::Text {
+                if loaded.jobs.is_empty() {
+                    println!("无下载记录 ({})", state_path.display());
+                } else {
+                    println!("任务数: {}  ({})", loaded.jobs.len(), state_path.display());
+                    for j in &loaded.jobs {
+                        let local = j.local_size();
+                        let pct = if j.expected_size > 0 {
+                            format!("{:.1}%", (local as f64 / j.expected_size as f64) * 100.0)
+                        } else {
+                            "-".to_string()
+                        };
+                        let ctrl = if j.control_path().exists() { " [.aria2]" } else { "" };
+                        println!(
+                            "[{}] {}  {} ({}/{})  plat={}  key={}  {}{}",
+                            j.status,
+                            j.file_name,
+                            pct,
+                            format_bytes(local as i64),
+                            format_bytes(j.expected_size),
+                            j.platform,
+                            j.share_key,
+                            j.out_dir,
+                            ctrl
+                        );
+                        if let Some(err) = &j.last_error {
+                            println!("    last_error: {err}");
+                        }
+                    }
+                }
+            } else {
+                print_json(&loaded, format)?;
             }
         }
     }

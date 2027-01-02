@@ -19,6 +19,9 @@ use touchgal_core::{
     pan, patch, resource, search, Error,
 };
 
+pub mod aria2;
+pub mod tui;
+
 #[derive(Clone)]
 pub struct AppState {
     pub client: Arc<TouchgalClient>,
